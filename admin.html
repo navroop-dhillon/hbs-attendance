@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — HBS Attendance</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f4f8; }
+.layout { display: flex; min-height: 100vh; }
+/* Sidebar */
+.sidebar { width: 220px; background: #0a2540; padding: 1.5rem 0; display: flex; flex-direction: column; flex-shrink: 0; position: fixed; top: 0; bottom: 0; overflow-y: auto; }
+.sidebar-logo { padding: 0 1.25rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 0.5rem; }
+.sidebar-logo h1 { color: white; font-size: 16px; font-weight: 700; }
+.sidebar-logo p { color: rgba(255,255,255,0.4); font-size: 11px; margin-top: 2px; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 1.25rem; color: rgba(255,255,255,0.6); font-size: 14px; cursor: pointer; border-left: 3px solid transparent; transition: all 0.15s; }
+.nav-item:hover { background: rgba(255,255,255,0.05); color: white; }
+.nav-item.active { background: rgba(29,158,117,0.2); color: #1D9E75; border-left-color: #1D9E75; }
+.nav-badge { margin-left: auto; background: #e24b4a; color: white; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 10px; }
+.sidebar-bottom { margin-top: auto; padding: 1rem 1.25rem; border-top: 1px solid rgba(255,255,255,0.08); }
+.logout-btn { background: transparent; color: rgba(255,255,255,0.5); border: 1px solid rgba(255,255,255,0.15); padding: 8px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; width: 100%; }
+/* Main */
+.main { flex: 1; margin-left: 220px; overflow: auto; }
+.topbar { background: white; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e8eaed; position: sticky; top: 0; z-index: 10; }
+.topbar h2 { font-size: 18px; font-weight: 600; }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.live-badge { background: #d1e7dd; color: #0a3622; font-size: 12px; padding: 4px 10px; border-radius: 20px; font-weight: 500; display: flex; align-items: center; gap: 5px; }
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: #1D9E75; animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.content { padding: 24px; }
+/* Cards */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.stat { background: white; border-radius: 12px; padding: 1.1rem; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+.stat-label { font-size: 11px; color: #888; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.stat-val { font-size: 28px; font-weight: 700; color: #1a1a1a; margin: 4px 0 2px; }
+.stat-sub { font-size: 11px; color: #aaa; }
+.stat.green .stat-val { color: #1D9E75; }
+.stat.red .stat-val { color: #e24b4a; }
+.stat.orange .stat-val { color: #d97706; }
+/* Section */
+.section { display: none; }
+.section.active { display: block; }
+/* Table card */
+.tcard { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); overflow: hidden; margin-bottom: 20px; }
+.tcard-header { padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f0f0f0; flex-wrap: wrap; gap: 10px; }
+.tcard-header h3 { font-size: 15px; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; }
+th { background: #f8f9fa; padding: 9px 14px; text-align: left; font-size: 11px; font-weight: 600; color: #666; text-transform: uppercase; letter-spacing: 0.04em; }
+td { padding: 11px 14px; font-size: 13px; color: #333; border-top: 1px solid #f5f5f5; vertical-align: middle; }
+tr:hover td { background: #fafafa; }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+.bg { background: #d1e7dd; color: #0a3622; }
+.by { background: #fff3cd; color: #856404; }
+.br { background: #f8d7da; color: #58151c; }
+.bb { background: #cfe2ff; color: #084298; }
+/* Form */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fg { margin-bottom: 12px; }
+label { display: block; font-size: 12px; font-weight: 600; color: #555; margin-bottom: 4px; }
+input, select { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 13px; outline: none; }
+input:focus, select:focus { border-color: #1D9E75; }
+.btn { padding: 9px 16px; border: none; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+.btn-green { background: #1D9E75; color: white; }
+.btn-green:hover { background: #0F6E56; }
+.btn-red { background: #e24b4a; color: white; }
+.btn-blue { background: #0a2540; color: white; }
+.btn-outline { background: white; color: #555; border: 1px solid #ddd; }
+.btn-sm { padding: 5px 10px; font-size: 11px; }
+/* Map */
+#live-map { width: 100%; height: 500px; border-radius: 12px; overflow: hidden; }
+.map-sidebar { display: grid; grid-template-columns: 1fr 320px; gap: 16px; }
+.active-list { background: white; border-radius: 12px; padding: 1rem; box-shadow: 0 1px 4px rgba(0,0,0,0.05); max-height: 500px; overflow-y: auto; }
+.active-item { padding: 10px; border: 1px solid #eee; border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: all 0.15s; }
+.active-item:hover { border-color: #1D9E75; }
+.active-item .name { font-size: 14px; font-weight: 600; color: #1a1a1a; }
+.active-item .detail { font-size: 12px; color: #888; margin-top: 2px; }
+.active-item .updated { font-size: 11px; color: #1D9E75; margin-top: 3px; }
+/* Aadhaar comparison */
+.aa-card { background: white; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 4px rgba(0,0,0,0.05); margin-bottom: 16px; }
+.aa-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 1rem 0; }
+.aa-col h4 { font-size: 12px; font-weight: 600; color: #888; text-transform: uppercase; margin-bottom: 8px; }
+.aa-col img { width: 100%; border-radius: 8px; border: 1px solid #eee; object-fit: cover; max-height: 200px; }
+.aa-info { font-size: 13px; }
+.aa-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #f5f5f5; }
+/* Modal */
+.overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+.overlay.open { display: flex; }
+.modal { background: white; border-radius: 16px; padding: 1.5rem; max-width: 580px; width: 100%; max-height: 90vh; overflow-y: auto; }
+.modal-close { float: right; background: none; border: none; font-size: 22px; cursor: pointer; color: #888; line-height: 1; }
+.photo-big { width: 100%; border-radius: 10px; margin-bottom: 12px; }
+.info-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f5f5f5; font-size: 13px; }
+.info-label { color: #888; }
+.info-val { font-weight: 500; color: #222; }
+a.maplink { color: #1D9E75; font-size: 12px; text-decoration: none; }
+.empty { text-align: center; padding: 2.5rem; color: #aaa; font-size: 14px; }
+.filter-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.filter-row input, .filter-row select { width: auto; flex: 1; min-width: 130px; }
+.thumb { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; cursor: pointer; border: 1px solid #eee; }
+</style>
+</head>
+<body>
+
+<!-- Photo Detail Modal -->
+<div class="overlay" id="photo-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('photo-modal')">✕</button>
+    <h3 id="pm-title" style="margin-bottom:1rem; font-size:16px; font-weight:600;">Session Detail</h3>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:1rem;">
+      <div><div style="font-size:11px;color:#888;margin-bottom:4px;">CHECK IN PHOTO</div><img id="pm-cin-photo" src="" class="photo-big" /></div>
+      <div><div style="font-size:11px;color:#888;margin-bottom:4px;">CHECK OUT PHOTO</div><img id="pm-cout-photo" src="" class="photo-big" style="display:none;"/><div id="pm-no-cout" style="height:150px;background:#f8f9fa;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:13px;">Not yet checked out</div></div>
+    </div>
+    <div class="info-row"><span class="info-label">Trainer</span><span class="info-val" id="pm-trainer"></span></div>
+    <div class="info-row"><span class="info-label">University</span><span class="info-val" id="pm-univ"></span></div>
+    <div class="info-row"><span class="info-label">Slot</span><span class="info-val" id="pm-slot"></span></div>
+    <div class="info-row"><span class="info-label">Check-In</span><span class="info-val" id="pm-cin"></span></div>
+    <div class="info-row"><span class="info-label">Check-Out</span><span class="info-val" id="pm-cout"></span></div>
+    <div class="info-row"><span class="info-label">Duration</span><span class="info-val" id="pm-dur"></span></div>
+    <div class="info-row"><span class="info-label">Check-In GPS</span><span class="info-val"><a id="pm-map" href="#" target="_blank" class="maplink">Map pe dekho →</a></span></div>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <h1>HitBullseye</h1>
+      <p>Admin Panel</p>
+    </div>
+    <div class="nav-item active" onclick="nav('dashboard',this)"><span>📊</span> Dashboard</div>
+    <div class="nav-item" onclick="nav('live',this)"><span>🗺️</span> Live Map <span class="live-dot" style="margin-left:4px;width:6px;height:6px;border-radius:50%;background:#1D9E75;display:inline-block;"></span></div>
+    <div class="nav-item" onclick="nav('aadhaar',this)"><span>🪪</span> Aadhaar Review <span class="nav-badge" id="aa-badge" style="display:none;">0</span></div>
+    <div class="nav-item" onclick="nav('sessions',this)"><span>✅</span> Sessions</div>
+    <div class="nav-item" onclick="nav('schedules',this)"><span>📅</span> Schedules</div>
+    <div class="nav-item" onclick="nav('trainers',this)"><span>👥</span> Trainers</div>
+    <div class="sidebar-bottom">
+      <button class="logout-btn" onclick="logout()">🚪 Logout</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <h2 id="page-title">Dashboard</h2>
+      <div class="topbar-right">
+        <div class="live-badge"><div class="live-dot"></div><span id="active-count">0</span> Active Now</div>
+        <span style="font-size:13px;color:#888;" id="topbar-date"></span>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <div class="section active" id="sec-dashboard">
+        <div class="stats">
+          <div class="stat green"><div class="stat-label">Active Now</div><div class="stat-val" id="s-active">—</div><div class="stat-sub">Currently checked in</div></div>
+          <div class="stat"><div class="stat-label">Completed Today</div><div class="stat-val" id="s-completed">—</div><div class="stat-sub">Sessions done</div></div>
+          <div class="stat orange"><div class="stat-label">Pending Aadhaar</div><div class="stat-val" id="s-aa">—</div><div class="stat-sub">Needs review</div></div>
+          <div class="stat red"><div class="stat-label">Not Uploaded</div><div class="stat-val" id="s-noup">—</div><div class="stat-sub">Aadhaar missing</div></div>
+          <div class="stat"><div class="stat-label">Total Trainers</div><div class="stat-val" id="s-total">—</div><div class="stat-sub">Registered</div></div>
+        </div>
+        <div class="tcard">
+          <div class="tcard-header">
+            <h3>Live — Aaj ki Activity</h3>
+            <button class="btn btn-outline btn-sm" onclick="loadDashboard()">🔄 Refresh</button>
+          </div>
+          <div id="dash-feed"></div>
+        </div>
+      </div>
+
+      <!-- LIVE MAP -->
+      <div class="section" id="sec-live">
+        <div class="tcard" style="padding:1rem; margin-bottom:16px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+            <h3 style="font-size:15px; font-weight:600;">Live Trainer Locations</h3>
+            <button class="btn btn-green btn-sm" onclick="loadLiveMap()">🔄 Refresh Map</button>
+          </div>
+          <p style="font-size:12px; color:#888; margin-bottom:12px;">Har 30 second mein trainer ka location update hota hai. Green = active, Grey = last known.</p>
+        </div>
+        <div class="map-sidebar">
+          <div id="live-map"></div>
+          <div>
+            <div style="font-size:12px; font-weight:600; color:#888; text-transform:uppercase; margin-bottom:10px;">Active Trainers</div>
+            <div class="active-list" id="active-list"><div class="empty">Koi trainer active nahi hai abhi</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AADHAAR REVIEW -->
+      <div class="section" id="sec-aadhaar">
+        <div id="aadhaar-list"><div class="empty">Loading...</div></div>
+      </div>
+
+      <!-- SESSIONS -->
+      <div class="section" id="sec-sessions">
+        <div class="tcard">
+          <div class="tcard-header">
+            <h3>All Sessions</h3>
+            <div class="filter-row">
+              <input type="date" id="sess-date" onchange="loadSessions()" />
+              <select id="sess-trainer" onchange="loadSessions()"><option value="">All Trainers</option></select>
+              <button class="btn btn-outline btn-sm" onclick="exportCSV()">⬇ CSV</button>
+            </div>
+          </div>
+          <div id="sessions-table"></div>
+        </div>
+      </div>
+
+      <!-- SCHEDULES -->
+      <div class="section" id="sec-schedules">
+        <div style="display:grid; grid-template-columns:1fr 1.5fr; gap:20px;">
+          <div class="tcard" style="padding:1.25rem;">
+            <h3 style="font-size:15px; font-weight:600; margin-bottom:1rem;">New Schedule</h3>
+            <div class="fg"><label>Trainer</label><select id="sc-trainer"></select></div>
+            <div class="fg"><label>Date</label><input type="date" id="sc-date" /></div>
+            <div class="fg"><label>Slot Label</label><input type="text" id="sc-label" placeholder="e.g. Morning Class DU" /></div>
+            <div class="fg"><label>Time</label><input type="time" id="sc-time" /></div>
+            <button class="btn btn-green" style="width:100%;" onclick="createSchedule()">+ Schedule Add Karo</button>
+          </div>
+          <div class="tcard">
+            <div class="tcard-header">
+              <h3>Schedules</h3>
+              <div class="filter-row"><input type="date" id="sc-filter-date" onchange="loadSchedules()" /></div>
+            </div>
+            <div id="sched-table"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TRAINERS -->
+      <div class="section" id="sec-trainers">
+        <div style="display:grid; grid-template-columns:1fr 1.5fr; gap:20px;">
+          <div class="tcard" style="padding:1.25rem;">
+            <h3 style="font-size:15px; font-weight:600; margin-bottom:1rem;">New Trainer</h3>
+            <div class="fg"><label>Full Name</label><input type="text" id="t-name" placeholder="Trainer ka naam" /></div>
+            <div class="form-grid">
+              <div class="fg"><label>Username</label><input type="text" id="t-user" placeholder="username" /></div>
+              <div class="fg"><label>Password</label><input type="password" id="t-pass" placeholder="password" /></div>
+            </div>
+            <div class="fg"><label>University</label><input type="text" id="t-univ" placeholder="DU North Campus" /></div>
+            <div class="fg"><label>Phone</label><input type="text" id="t-phone" placeholder="+91 XXXXX XXXXX" /></div>
+            <button class="btn btn-green" style="width:100%;" onclick="createTrainer()">+ Trainer Add Karo</button>
+            <div id="t-msg" style="margin-top:8px; font-size:12px;"></div>
+          </div>
+          <div class="tcard">
+            <div class="tcard-header"><h3>All Trainers</h3></div>
+            <div id="trainers-table"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+const token = localStorage.getItem('hbs_token');
+if (!token || localStorage.getItem('hbs_role') !== 'admin') window.location.href = '/';
+
+let allSessions = [];
+let allTrainers = [];
+let leafletMap = null;
+let mapMarkers = {};
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('topbar-date').textContent = new Date().toLocaleDateString('en-IN',{weekday:'short',year:'numeric',month:'short',day:'numeric'});
+  document.getElementById('sess-date').value = today();
+  document.getElementById('sc-date').value = today();
+  document.getElementById('sc-filter-date').value = today();
+  loadDashboard();
+  loadTrainers();
+  loadSchedules();
+  loadSessions();
+  loadAadhaarPending();
+  // Auto-refresh live count every 30s
+  setInterval(loadLiveCount, 30000);
+});
+
+function today() { return new Date().toISOString().split('T')[0]; }
+function logout() { localStorage.clear(); window.location.href = '/'; }
+
+function nav(name, el) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('sec-' + name).classList.add('active');
+  const titles = {dashboard:'Dashboard', live:'Live Map', aadhaar:'Aadhaar Review', sessions:'Sessions', schedules:'Schedule Management', trainers:'Trainer Management'};
+  document.getElementById('page-title').textContent = titles[name];
+  if (name === 'live') { loadLiveMap(); }
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(API + path, {
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+    ...opts
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Error');
+  return data;
+}
+
+// ── Dashboard ──
+async function loadDashboard() {
+  try {
+    const s = await api('/api/admin/attendance/today-summary');
+    document.getElementById('s-active').textContent = s.active_now;
+    document.getElementById('s-completed').textContent = s.completed_today;
+    document.getElementById('s-aa').textContent = s.pending_aadhaar;
+    document.getElementById('s-noup').textContent = s.aadhaar_not_uploaded;
+    document.getElementById('s-total').textContent = s.total_trainers;
+    document.getElementById('active-count').textContent = s.active_now;
+    if (s.pending_aadhaar > 0) {
+      document.getElementById('aa-badge').style.display = 'inline';
+      document.getElementById('aa-badge').textContent = s.pending_aadhaar;
+    }
+  } catch(e) {}
+
+  try {
+    const sessions = await api('/api/admin/sessions?date=' + today());
+    const el = document.getElementById('dash-feed');
+    if (!sessions.length) { el.innerHTML = '<div class="empty">Aaj koi session nahi abhi tak</div>'; return; }
+    el.innerHTML = `<table>
+      <thead><tr><th>Trainer</th><th>University</th><th>Slot</th><th>Check-In</th><th>Check-Out</th><th>Duration</th><th>Status</th><th></th></tr></thead>
+      <tbody>${sessions.map(s=>`<tr>
+        <td><strong>${s.trainer_name}</strong></td>
+        <td>${s.university||'—'}</td>
+        <td>${s.slot_label}</td>
+        <td>${new Date(s.checkin_time).toLocaleTimeString('en-IN')}</td>
+        <td>${s.checkout_time ? new Date(s.checkout_time).toLocaleTimeString('en-IN') : '—'}</td>
+        <td>${s.duration_minutes != null ? s.duration_minutes + ' min' : '—'}</td>
+        <td><span class="badge ${s.status==='active'?'bg':'bb'}">${s.status==='active'?'🟢 Active':'✅ Done'}</span></td>
+        <td><button class="btn btn-outline btn-sm" onclick='openSession(${JSON.stringify(s).replace(/'/g,"&#39;")})'>View</button></td>
+      </tr>`).join('')}</tbody></table>`;
+  } catch(e) {}
+}
+
+async function loadLiveCount() {
+  try {
+    const live = await api('/api/admin/live');
+    document.getElementById('active-count').textContent = live.length;
+    document.getElementById('s-active').textContent = live.length;
+  } catch(e) {}
+}
+
+// ── Live Map ──
+async function loadLiveMap() {
+  try {
+    const active = await api('/api/admin/live');
+    document.getElementById('active-count').textContent = active.length;
+
+    // Init map if needed
+    if (!leafletMap) {
+      leafletMap = L.map('live-map').setView([20.5937, 78.9629], 5);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap', maxZoom: 19
+      }).addTo(leafletMap);
+    }
+
+    // Clear old markers
+    Object.values(mapMarkers).forEach(m => leafletMap.removeLayer(m));
+    mapMarkers = {};
+
+    const listEl = document.getElementById('active-list');
+    if (!active.length) { listEl.innerHTML = '<div class="empty">Koi trainer active nahi hai</div>'; return; }
+
+    const bounds = [];
+    active.forEach(s => {
+      const lat = s.live_lat, lng = s.live_lng;
+      if (!lat || !lng) return;
+      bounds.push([lat, lng]);
+
+      const updated = new Date(s.live_updated_at);
+      const minAgo = Math.floor((Date.now() - updated.getTime()) / 60000);
+
+      const icon = L.divIcon({
+        className: '',
+        html: `<div style="background:#1D9E75;color:white;padding:4px 8px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">📍 ${s.trainer_name}</div>`,
+        iconAnchor: [0, 10]
+      });
+      const marker = L.marker([lat, lng], { icon })
+        .addTo(leafletMap)
+        .bindPopup(`<b>${s.trainer_name}</b><br>${s.slot_label}<br>Checked in: ${new Date(s.checkin_time).toLocaleTimeString('en-IN')}<br>Last update: ${minAgo}m ago<br><a href="https://maps.google.com/?q=${lat},${lng}" target="_blank">Google Maps →</a>`);
+      mapMarkers[s._id] = marker;
+    });
+
+    if (bounds.length) leafletMap.fitBounds(bounds, { padding: [40, 40] });
+
+    listEl.innerHTML = active.map(s => `
+      <div class="active-item" onclick="mapMarkers['${s._id}']?.openPopup(); leafletMap.setView([${s.live_lat},${s.live_lng}], 15);">
+        <div class="name">${s.trainer_name}</div>
+        <div class="detail">${s.slot_label} | ${s.university||'—'}</div>
+        <div class="detail">In: ${new Date(s.checkin_time).toLocaleTimeString('en-IN')}</div>
+        <div class="updated">📡 Updated ${Math.floor((Date.now()-new Date(s.live_updated_at).getTime())/60000)}m ago</div>
+        <div style="margin-top:6px;"><a href="https://maps.google.com/?q=${s.live_lat},${s.live_lng}" target="_blank" style="color:#1D9E75;font-size:11px;">Google Maps pe dekho →</a></div>
+      </div>`).join('');
+
+  } catch(e) { console.error(e); }
+}
+
+// ── Aadhaar ──
+async function loadAadhaarPending() {
+  try {
+    const trainers = await api('/api/admin/aadhaar-pending');
+    if (trainers.length > 0) {
+      document.getElementById('aa-badge').style.display = 'inline';
+      document.getElementById('aa-badge').textContent = trainers.length;
+    }
+    const el = document.getElementById('aadhaar-list');
+    if (!trainers.length) { el.innerHTML = '<div class="tcard" style="padding:2rem; text-align:center; color:#aaa;">✅ Koi pending Aadhaar nahi hai</div>'; return; }
+    el.innerHTML = trainers.map(t => `
+      <div class="aa-card">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+          <div>
+            <div style="font-size:16px; font-weight:600;">${t.name}</div>
+            <div style="font-size:13px; color:#888;">${t.university||'—'} | ${t.username}</div>
+            <div style="font-size:11px; color:#aaa;">Uploaded: ${t.aadhaar_uploaded_at ? new Date(t.aadhaar_uploaded_at).toLocaleString('en-IN') : '—'}</div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-green btn-sm" onclick="verifyAadhaar('${t._id}', this)">✅ Verify Karo</button>
+            <button class="btn btn-red btn-sm" onclick="rejectAadhaar('${t._id}')">✕ Reject</button>
+          </div>
+        </div>
+        <div class="aa-compare">
+          <div class="aa-col">
+            <h4>Aadhaar Front</h4>
+            ${t.aadhaar_front ? `<img src="/aadhaar/${t.aadhaar_front}" onerror="this.src=''" />` : '<div style="height:150px;background:#f8f9fa;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:12px;">Not available</div>'}
+          </div>
+          <div class="aa-col">
+            <h4>Aadhaar Back</h4>
+            ${t.aadhaar_back ? `<img src="/aadhaar/${t.aadhaar_back}" />` : '<div style="height:150px;background:#f8f9fa;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:12px;">Not uploaded</div>'}
+          </div>
+        </div>
+        <div style="font-size:12px; color:#888; background:#fff3cd; padding:8px 12px; border-radius:6px;">⚠️ Manually verify karo ki Aadhaar photo aur trainer ek hi insaan hai. Verify karne ke baad trainer ko <span style="color:#0a3622; font-weight:600;">Verified</span> badge milega.</div>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+async function verifyAadhaar(id, btn) {
+  btn.disabled = true; btn.textContent = 'Verifying...';
+  try {
+    await api('/api/admin/trainers/' + id + '/verify-aadhaar', { method: 'POST' });
+    loadAadhaarPending();
+    loadTrainers();
+  } catch(e) { alert(e.message); btn.disabled = false; btn.textContent = '✅ Verify Karo'; }
+}
+
+async function rejectAadhaar(id) {
+  if (!confirm('Reject karoge? Trainer ko dubara upload karna padega.')) return;
+  try {
+    await api('/api/admin/trainers/' + id, { method: 'PATCH' });
+  } catch(e) {}
+  loadAadhaarPending();
+}
+
+// ── Sessions ──
+async function loadSessions() {
+  const date = document.getElementById('sess-date').value;
+  const trainer = document.getElementById('sess-trainer').value;
+  let url = '/api/admin/sessions?';
+  if (date) url += 'date=' + date + '&';
+  if (trainer) url += 'trainer_id=' + trainer;
+  try {
+    allSessions = await api(url);
+    const el = document.getElementById('sessions-table');
+    if (!allSessions.length) { el.innerHTML = '<div class="empty">Koi session nahi mila</div>'; return; }
+    el.innerHTML = `<table>
+      <thead><tr><th>Photos</th><th>Trainer</th><th>Slot</th><th>Date</th><th>Check-In</th><th>Check-Out</th><th>Duration</th><th>Status</th><th>GPS</th></tr></thead>
+      <tbody>${allSessions.map(s=>`<tr>
+        <td style="display:flex;gap:4px;">
+          <img class="thumb" src="/photos/${s.checkin_photo}" onclick='openSession(${JSON.stringify(s).replace(/'/g,"&#39;")})' onerror="this.style.display='none'" title="Check-in" />
+          ${s.checkout_photo?`<img class="thumb" src="/photos/${s.checkout_photo}" onclick='openSession(${JSON.stringify(s).replace(/'/g,"&#39;")})' onerror="this.style.display='none'" title="Check-out" />`:''}
+        </td>
+        <td><strong>${s.trainer_name}</strong><br><span style="font-size:11px;color:#888;">${s.university||''}</span></td>
+        <td>${s.slot_label}</td>
+        <td>${s.date}</td>
+        <td>${new Date(s.checkin_time).toLocaleTimeString('en-IN')}</td>
+        <td>${s.checkout_time?new Date(s.checkout_time).toLocaleTimeString('en-IN'):'—'}</td>
+        <td>${s.duration_minutes!=null?s.duration_minutes+' min':'—'}</td>
+        <td><span class="badge ${s.status==='active'?'bg':'bb'}">${s.status==='active'?'🟢 Active':'✅ Done'}</span></td>
+        <td><a href="https://maps.google.com/?q=${s.checkin_lat},${s.checkin_lng}" target="_blank" class="maplink">📍</a></td>
+      </tr>`).join('')}</tbody></table>`;
+  } catch(e) {}
+}
+
+function exportCSV() {
+  if (!allSessions.length) return;
+  const rows = [['Trainer','University','Slot','Date','CheckIn','CheckOut','Duration(min)','Status','Lat','Lng']];
+  allSessions.forEach(s => rows.push([s.trainer_name,s.university,s.slot_label,s.date,new Date(s.checkin_time).toLocaleTimeString('en-IN'),s.checkout_time?new Date(s.checkout_time).toLocaleTimeString('en-IN'):'',s.duration_minutes||'',s.status,s.checkin_lat,s.checkin_lng]));
+  const csv = rows.map(r=>r.map(v=>`"${v}"`).join(',')).join('\n');
+  const a = document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv); a.download=`sessions_${today()}.csv`; a.click();
+}
+
+// ── Trainers ──
+async function loadTrainers() {
+  try {
+    allTrainers = await api('/api/admin/trainers');
+    const opts = allTrainers.map(t=>`<option value="${t._id}">${t.name} — ${t.university}</option>`).join('');
+    ['sess-trainer','sc-trainer'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = (id==='sess-trainer'?'<option value="">All Trainers</option>':'<option value="">-- Select --</option>') + opts;
+    });
+    const el = document.getElementById('trainers-table');
+    if (!allTrainers.length) { el.innerHTML='<div class="empty">Koi trainer nahi</div>'; return; }
+    el.innerHTML=`<table>
+      <thead><tr><th>Name</th><th>Username</th><th>University</th><th>Aadhaar</th><th></th></tr></thead>
+      <tbody>${allTrainers.map(t=>`<tr>
+        <td><strong>${t.name}</strong></td>
+        <td><code style="background:#f0f4f8;padding:1px 6px;border-radius:4px;font-size:11px;">${t.username}</code></td>
+        <td>${t.university}</td>
+        <td>${t.aadhaar_verified?'<span class="badge bg">✅ Verified</span>':t.aadhaar_uploaded?'<span class="badge by">⏳ Pending</span>':'<span class="badge br">❌ Not Uploaded</span>'}</td>
+        <td><button class="btn btn-red btn-sm" onclick="delTrainer('${t._id}','${t.name}')">Del</button></td>
+      </tr>`).join('')}</tbody></table>`;
+  } catch(e) {}
+}
+
+async function createTrainer() {
+  const body = { name: document.getElementById('t-name').value.trim(), username: document.getElementById('t-user').value.trim(), password: document.getElementById('t-pass').value, university: document.getElementById('t-univ').value.trim(), phone: document.getElementById('t-phone').value.trim() };
+  if (!body.name||!body.username||!body.password) { alert('Naam, username aur password zaroori hai'); return; }
+  try {
+    await api('/api/admin/trainers', { method:'POST', body: JSON.stringify(body) });
+    document.getElementById('t-msg').innerHTML = '<span style="color:#1D9E75;">✅ Trainer add ho gaya!</span>';
+    ['t-name','t-user','t-pass','t-univ','t-phone'].forEach(id=>document.getElementById(id).value='');
+    loadTrainers();
+  } catch(e) { document.getElementById('t-msg').innerHTML=`<span style="color:#e24b4a;">❌ ${e.message}</span>`; }
+}
+
+async function delTrainer(id, name) {
+  if (!confirm(`"${name}" ko delete karna chahte ho?`)) return;
+  await api('/api/admin/trainers/'+id, {method:'DELETE'});
+  loadTrainers();
+}
+
+// ── Schedules ──
+async function loadSchedules() {
+  const date = document.getElementById('sc-filter-date').value;
+  try {
+    const data = await api('/api/admin/schedules?date='+date);
+    const el = document.getElementById('sched-table');
+    if (!data.length) { el.innerHTML='<div class="empty">Is date ke liye koi schedule nahi</div>'; return; }
+    el.innerHTML=`<table>
+      <thead><tr><th>Time</th><th>Trainer</th><th>Slot</th><th>Status</th><th></th></tr></thead>
+      <tbody>${data.map(s=>`<tr>
+        <td><strong>${s.slot_time}</strong></td>
+        <td>${s.trainer_name}</td>
+        <td>${s.slot_label}</td>
+        <td><span class="badge ${s.status==='done'?'bg':s.status==='active'?'bb':'by'}">${s.status==='done'?'✅ Done':s.status==='active'?'🟢 Active':'⏳ Pending'}</span></td>
+        <td><button class="btn btn-outline btn-sm" onclick="delSched('${s._id}')">✕</button></td>
+      </tr>`).join('')}</tbody></table>`;
+  } catch(e) {}
+}
+
+async function createSchedule() {
+  const body = { trainer_id: document.getElementById('sc-trainer').value, date: document.getElementById('sc-date').value, slot_label: document.getElementById('sc-label').value.trim(), slot_time: document.getElementById('sc-time').value };
+  if (!body.trainer_id||!body.date||!body.slot_label||!body.slot_time) { alert('Saari fields fill karo'); return; }
+  try { await api('/api/admin/schedules', {method:'POST', body:JSON.stringify(body)}); document.getElementById('sc-label').value=''; loadSchedules(); }
+  catch(e) { alert(e.message); }
+}
+
+async function delSched(id) {
+  await api('/api/admin/schedules/'+id, {method:'DELETE'});
+  loadSchedules();
+}
+
+// ── Session detail modal ──
+function openSession(s) {
+  document.getElementById('pm-title').textContent = s.trainer_name + ' — ' + s.date;
+  document.getElementById('pm-trainer').textContent = s.trainer_name;
+  document.getElementById('pm-univ').textContent = s.university||'—';
+  document.getElementById('pm-slot').textContent = s.slot_label;
+  document.getElementById('pm-cin').textContent = new Date(s.checkin_time).toLocaleString('en-IN');
+  document.getElementById('pm-cout').textContent = s.checkout_time ? new Date(s.checkout_time).toLocaleString('en-IN') : 'Not yet';
+  document.getElementById('pm-dur').textContent = s.duration_minutes != null ? s.duration_minutes + ' minutes' : 'Still active';
+  document.getElementById('pm-map').href = `https://maps.google.com/?q=${s.checkin_lat},${s.checkin_lng}`;
+  document.getElementById('pm-cin-photo').src = '/photos/' + s.checkin_photo;
+  if (s.checkout_photo) {
+    document.getElementById('pm-cout-photo').src = '/photos/' + s.checkout_photo;
+    document.getElementById('pm-cout-photo').style.display = 'block';
+    document.getElementById('pm-no-cout').style.display = 'none';
+  } else {
+    document.getElementById('pm-cout-photo').style.display = 'none';
+    document.getElementById('pm-no-cout').style.display = 'flex';
+  }
+  document.getElementById('photo-modal').classList.add('open');
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.getElementById('photo-modal').addEventListener('click', function(e) { if(e.target===this) closeModal('photo-modal'); });
+</script>
+</body>
+</html>

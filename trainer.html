@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>HBS Trainer</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f4f8; min-height: 100vh; }
+.topbar { background: #0a2540; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; }
+.topbar-name { color: white; font-size: 15px; font-weight: 600; }
+.topbar-sub { color: rgba(255,255,255,0.5); font-size: 11px; margin-top: 2px; }
+.logout { background: rgba(255,255,255,0.1); color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+.content { padding: 16px; max-width: 480px; margin: 0 auto; }
+.card { background: white; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; box-shadow: 0 1px 6px rgba(0,0,0,0.06); }
+.card-title { font-size: 12px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+/* Status pill */
+.status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 500; }
+.status-pill.active { background: #d1e7dd; color: #0a3622; }
+.status-pill.inactive { background: #f8f9fa; color: #888; border: 1px solid #eee; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot-green { background: #1D9E75; animation: pulse 1.5s infinite; }
+.dot-grey { background: #ccc; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+/* Camera */
+.camera-wrap { position: relative; width: 100%; aspect-ratio: 4/3; background: #111; border-radius: 10px; overflow: hidden; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; }
+.camera-wrap video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.camera-wrap canvas { width: 100%; height: 100%; object-fit: cover; }
+.cam-idle { color: #666; text-align: center; font-size: 13px; }
+.cam-idle .icon { font-size: 40px; margin-bottom: 8px; }
+.ts-badge { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.6); color: white; font-size: 10px; padding: 3px 7px; border-radius: 4px; font-family: monospace; display: none; }
+/* Location */
+.loc-bar { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: #f8f9fa; border-radius: 8px; margin-bottom: 10px; border: 1px solid #eee; }
+.loc-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.loc-text { font-size: 12px; color: #555; flex: 1; }
+/* Buttons */
+.btn { width: 100%; padding: 13px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-green { background: #1D9E75; color: white; }
+.btn-green:hover:not(:disabled) { background: #0F6E56; }
+.btn-red { background: #e24b4a; color: white; }
+.btn-red:hover:not(:disabled) { background: #c53030; }
+.btn-dark { background: #0a2540; color: white; }
+.btn-outline { background: white; color: #555; border: 1px solid #ddd; font-size: 14px; }
+.btn-sm { padding: 8px 14px; font-size: 13px; width: auto; }
+/* Tabs */
+.tabs { display: flex; background: #f0f4f8; border-radius: 10px; padding: 4px; margin-bottom: 1rem; }
+.tab { flex: 1; padding: 8px; text-align: center; font-size: 13px; font-weight: 500; color: #666; cursor: pointer; border-radius: 8px; }
+.tab.active { background: white; color: #0a2540; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+.section { display: none; }
+.section.active { display: block; }
+/* Session info */
+.sess-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f5f5f5; font-size: 13px; }
+.sess-label { color: #888; }
+.sess-val { color: #222; font-weight: 500; }
+/* Aadhaar modal */
+.overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; padding: 16px; }
+.overlay.open { display: flex; }
+.modal { background: white; border-radius: 16px; padding: 1.5rem; width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; }
+.modal h2 { font-size: 17px; font-weight: 700; margin-bottom: 4px; color: #1a1a1a; }
+.modal p { font-size: 13px; color: #666; margin-bottom: 1.25rem; line-height: 1.5; }
+.upload-box { border: 2px dashed #ddd; border-radius: 10px; padding: 1.5rem; text-align: center; cursor: pointer; margin-bottom: 10px; transition: border 0.2s; }
+.upload-box:hover { border-color: #1D9E75; }
+.upload-box .icon { font-size: 32px; margin-bottom: 8px; }
+.upload-box p { font-size: 13px; color: #888; }
+.upload-box img { width: 100%; border-radius: 8px; max-height: 160px; object-fit: cover; }
+.progress-bar { height: 4px; background: #eee; border-radius: 2px; margin-bottom: 12px; }
+.progress-fill { height: 100%; background: #1D9E75; border-radius: 2px; transition: width 0.3s; }
+/* Schedule item */
+.sched-item { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #eee; border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: all 0.15s; }
+.sched-item:hover { border-color: #1D9E75; background: #f0faf6; }
+.sched-item.done { opacity: 0.5; cursor: default; }
+.sched-time { font-size: 18px; font-weight: 700; color: #1D9E75; min-width: 48px; }
+.sched-badge { margin-left: auto; font-size: 11px; padding: 3px 8px; border-radius: 20px; }
+.badge-pending { background: #fff3cd; color: #856404; }
+.badge-done { background: #d1e7dd; color: #0a3622; }
+.empty { text-align: center; padding: 2rem; color: #aaa; font-size: 14px; }
+.success-box { background: #d1e7dd; border: 1px solid #a3cfbb; border-radius: 10px; padding: 14px; text-align: center; display: none; margin-bottom: 1rem; }
+.success-box h3 { color: #0a3622; font-size: 15px; }
+.success-box p { color: #1a6b3d; font-size: 12px; margin-top: 3px; }
+.timer { font-size: 28px; font-weight: 700; color: #0a2540; text-align: center; padding: 8px; font-family: monospace; }
+</style>
+</head>
+<body>
+
+<!-- Aadhaar Upload Modal (blocks app until uploaded) -->
+<div class="overlay" id="aadhaar-overlay">
+  <div class="modal">
+    <h2>🪪 Aadhaar Verification</h2>
+    <p>Pehli baar login pe Aadhaar card ki photo upload karni hogi. Admin verify karega. Yeh sirf ek baar hoga.</p>
+    <div class="progress-bar"><div class="progress-fill" id="aa-progress" style="width:50%"></div></div>
+    <div id="aa-step1">
+      <div class="card-title">Aadhaar Front Side</div>
+      <div class="upload-box" id="front-box" onclick="document.getElementById('front-input').click()">
+        <div class="icon">📷</div>
+        <p>Tap karke front side photo lo ya upload karo</p>
+      </div>
+      <input type="file" id="front-input" accept="image/*" capture="environment" style="display:none" onchange="previewAadhaar('front', this)">
+      <button class="btn btn-dark" onclick="goStep2()" id="btn-step2" disabled>Aage →</button>
+    </div>
+    <div id="aa-step2" style="display:none">
+      <div class="card-title">Aadhaar Back Side (Optional)</div>
+      <div class="upload-box" id="back-box" onclick="document.getElementById('back-input').click()">
+        <div class="icon">📷</div>
+        <p>Tap karke back side photo lo (skip bhi kar sakte ho)</p>
+      </div>
+      <input type="file" id="back-input" accept="image/*" capture="environment" style="display:none" onchange="previewAadhaar('back', this)">
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button class="btn btn-outline btn-sm" onclick="skipBack()">Skip →</button>
+        <button class="btn btn-green" onclick="submitAadhaar()" id="btn-submit-aa">Submit Aadhaar ✓</button>
+      </div>
+    </div>
+    <div id="aa-step3" style="display:none; text-align:center; padding:1rem 0;">
+      <div style="font-size:48px; margin-bottom:12px;">✅</div>
+      <h3 style="color:#0a3622; margin-bottom:6px;">Upload Ho Gaya!</h3>
+      <p style="color:#555;">Admin review karega. Tab tak app use kar sakte ho.</p>
+      <button class="btn btn-green" style="margin-top:16px;" onclick="closeAadhaar()">App Kholo →</button>
+    </div>
+  </div>
+</div>
+
+<div class="topbar">
+  <div>
+    <div class="topbar-name" id="t-name">Loading...</div>
+    <div class="topbar-sub" id="t-univ">—</div>
+  </div>
+  <button class="logout" onclick="logout()">Logout</button>
+</div>
+
+<div class="content">
+  <!-- Active session status bar -->
+  <div class="card" id="status-card" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+    <div>
+      <div class="card-title" style="margin-bottom:4px;">Status</div>
+      <div id="status-pill" class="status-pill inactive"><div class="status-dot dot-grey"></div>Checked Out</div>
+    </div>
+    <div id="timer-wrap" style="display:none;">
+      <div class="card-title" style="margin-bottom:2px; text-align:right;">Duration</div>
+      <div class="timer" id="live-timer">00:00</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('checkin', this)">📍 Check In/Out</div>
+    <div class="tab" onclick="switchTab('schedule', this)">📅 Schedule</div>
+    <div class="tab" onclick="switchTab('history', this)">📋 History</div>
+  </div>
+
+  <!-- CHECK IN/OUT TAB -->
+  <div class="section active" id="tab-checkin">
+    <div class="success-box" id="success-box">
+      <h3 id="success-title">Done!</h3>
+      <p id="success-detail">—</p>
+    </div>
+    <div class="card" id="camera-card">
+      <div class="card-title" id="cam-card-title">Selfie lo — Check In</div>
+      <div class="camera-wrap" id="camera-wrap">
+        <div class="cam-idle" id="cam-idle"><div class="icon">📷</div><p>Camera band hai</p></div>
+        <video id="video" autoplay playsinline style="display:none;"></video>
+        <canvas id="canvas" style="display:none;"></canvas>
+        <div class="ts-badge" id="ts-badge"></div>
+      </div>
+      <div class="loc-bar">
+        <div class="loc-dot" id="loc-dot" style="background:#ccc;"></div>
+        <div class="loc-text" id="loc-text">GPS detect ho raha hai...</div>
+      </div>
+      <div style="display:flex; gap:8px; margin-bottom:10px;">
+        <button class="btn btn-dark" id="btn-open-cam" onclick="openCamera()" style="flex:1;">📷 Camera Kholo</button>
+        <button class="btn btn-outline" id="btn-retake" onclick="retake()" style="flex:1; display:none;">↩ Retake</button>
+      </div>
+      <button class="btn btn-green" id="btn-action" onclick="snapAndPrepare()" disabled>✅ Selfie Lo</button>
+    </div>
+
+    <!-- Active session info -->
+    <div class="card" id="session-info" style="display:none;">
+      <div class="card-title">Active Session</div>
+      <div class="sess-row"><span class="sess-label">Slot</span><span class="sess-val" id="si-slot">—</span></div>
+      <div class="sess-row"><span class="sess-label">Check-in Time</span><span class="sess-val" id="si-time">—</span></div>
+      <div class="sess-row"><span class="sess-label">Check-in Location</span><span class="sess-val"><a id="si-map" href="#" target="_blank" style="color:#1D9E75; font-size:12px;">Map pe dekho →</a></span></div>
+    </div>
+  </div>
+
+  <!-- SCHEDULE TAB -->
+  <div class="section" id="tab-schedule">
+    <div class="card">
+      <div class="card-title">Aaj ke Scheduled Slots</div>
+      <div id="sched-list"><div class="empty">Loading...</div></div>
+    </div>
+    <p style="font-size:12px; color:#aaa; text-align:center; padding-bottom:1rem;">Slot pe click karo → Check-in ho jaayega us slot ke liye</p>
+  </div>
+
+  <!-- HISTORY TAB -->
+  <div class="section" id="tab-history">
+    <div class="card">
+      <div class="card-title">Meri Attendance History</div>
+      <div id="hist-list"><div class="empty">Loading...</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+const token = localStorage.getItem('hbs_token');
+if (!token) window.location.href = '/';
+
+let locationData = null;
+let stream = null;
+let photoB64 = null;
+let activeSession = null;
+let timerInterval = null;
+let locationInterval = null;
+let mode = 'checkin'; // 'checkin' or 'checkout'
+let selectedScheduleId = null;
+let selectedSlotLabel = 'Manual Check-in';
+
+// ── Aadhaar vars ──
+let aadhaarFrontB64 = null;
+let aadhaarBackB64 = null;
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const name = localStorage.getItem('hbs_name') || 'Trainer';
+  document.getElementById('t-name').textContent = name;
+
+  // Check aadhaar
+  const aadhaarUploaded = localStorage.getItem('hbs_aadhaar') === 'true';
+  if (!aadhaarUploaded) {
+    document.getElementById('aadhaar-overlay').classList.add('open');
+  }
+
+  getLocation();
+  await checkSession();
+  loadSchedules();
+  loadHistory();
+});
+
+function logout() { localStorage.clear(); window.location.href = '/'; }
+
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ── Location ──
+function getLocation() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.watchPosition(pos => {
+    locationData = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy) };
+    document.getElementById('loc-dot').style.background = '#1D9E75';
+    document.getElementById('loc-text').innerHTML = `<strong>GPS mila</strong>: ${locationData.lat.toFixed(4)}, ${locationData.lng.toFixed(4)} ±${locationData.acc}m`;
+    checkReady();
+  }, () => {
+    document.getElementById('loc-dot').style.background = '#e24b4a';
+    document.getElementById('loc-text').textContent = 'GPS nahi mila — permission check karo';
+  }, { enableHighAccuracy: true });
+}
+
+// ── Session check ──
+async function checkSession() {
+  try {
+    const res = await apiFetch('/api/trainer/session');
+    if (res.active) {
+      activeSession = res.session;
+      setCheckedInUI();
+      startLiveLocationPush();
+    } else {
+      setCheckedOutUI();
+    }
+  } catch(e) {}
+}
+
+function setCheckedInUI() {
+  document.getElementById('status-pill').className = 'status-pill active';
+  document.getElementById('status-pill').innerHTML = '<div class="status-dot dot-green"></div>Checked In — Live Tracking ON';
+  document.getElementById('timer-wrap').style.display = 'block';
+  document.getElementById('session-info').style.display = 'block';
+  document.getElementById('si-slot').textContent = activeSession.slot_label;
+  document.getElementById('si-time').textContent = new Date(activeSession.checkin_time).toLocaleTimeString('en-IN');
+  document.getElementById('si-map').href = `https://maps.google.com/?q=${activeSession.checkin_lat},${activeSession.checkin_lng}`;
+  document.getElementById('cam-card-title').textContent = 'Selfie lo — Check Out';
+  document.getElementById('btn-action').className = 'btn btn-red';
+  document.getElementById('btn-action').textContent = '🔴 Selfie Lo & Check Out';
+  document.getElementById('btn-action').onclick = snapAndPrepare;
+  mode = 'checkout';
+  startTimer();
+}
+
+function setCheckedOutUI() {
+  document.getElementById('status-pill').className = 'status-pill inactive';
+  document.getElementById('status-pill').innerHTML = '<div class="status-dot dot-grey"></div>Checked Out';
+  document.getElementById('timer-wrap').style.display = 'none';
+  document.getElementById('session-info').style.display = 'none';
+  document.getElementById('cam-card-title').textContent = 'Selfie lo — Check In';
+  document.getElementById('btn-action').className = 'btn btn-green';
+  document.getElementById('btn-action').textContent = '✅ Selfie Lo & Check In';
+  document.getElementById('btn-action').onclick = snapAndPrepare;
+  mode = 'checkin';
+  if (timerInterval) clearInterval(timerInterval);
+  if (locationInterval) clearInterval(locationInterval);
+}
+
+function startTimer() {
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    if (!activeSession) return;
+    const diff = Math.floor((Date.now() - new Date(activeSession.checkin_time).getTime()) / 1000);
+    const h = Math.floor(diff / 3600).toString().padStart(2, '0');
+    const m = Math.floor((diff % 3600) / 60).toString().padStart(2, '0');
+    const s = (diff % 60).toString().padStart(2, '0');
+    document.getElementById('live-timer').textContent = `${h}:${m}:${s}`;
+  }, 1000);
+}
+
+function startLiveLocationPush() {
+  if (locationInterval) clearInterval(locationInterval);
+  locationInterval = setInterval(async () => {
+    if (!locationData) return;
+    try {
+      await apiFetch('/api/trainer/location', {
+        method: 'POST',
+        body: JSON.stringify({ latitude: locationData.lat, longitude: locationData.lng, accuracy: locationData.acc })
+      });
+    } catch(e) {}
+  }, 30000); // every 30 seconds
+}
+
+// ── Camera ──
+async function openCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 }, audio: false });
+    const vid = document.getElementById('video');
+    vid.srcObject = stream; vid.style.display = 'block';
+    document.getElementById('cam-idle').style.display = 'none';
+    document.getElementById('canvas').style.display = 'none';
+    document.getElementById('btn-open-cam').style.display = 'none';
+    document.getElementById('ts-badge').style.display = 'block';
+    updateBadge();
+    window._badgeInt = setInterval(updateBadge, 1000);
+    checkReady();
+  } catch(e) { alert('Camera permission allow karo!'); }
+}
+
+function updateBadge() {
+  document.getElementById('ts-badge').textContent = new Date().toLocaleTimeString('en-IN');
+}
+
+function checkReady() {
+  const vid = document.getElementById('video');
+  const camOn = vid.style.display !== 'none';
+  document.getElementById('btn-action').disabled = !(camOn && locationData);
+}
+
+function snapAndPrepare() {
+  const vid = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = vid.videoWidth || 640; canvas.height = vid.videoHeight || 480;
+  ctx.save(); ctx.scale(-1, 1); ctx.drawImage(vid, -canvas.width, 0); ctx.restore();
+  // Watermark
+  const now = new Date();
+  const label = mode === 'checkin' ? '📍 CHECK IN' : '🔴 CHECK OUT';
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.fillRect(0, canvas.height - 48, canvas.width, 48);
+  ctx.fillStyle = 'white'; ctx.font = 'bold 13px monospace';
+  ctx.fillText(`${label}  ${now.toLocaleString('en-IN', {timeZone:'Asia/Kolkata'})}`, 8, canvas.height - 30);
+  ctx.font = '11px monospace';
+  const loc = locationData ? `GPS: ${locationData.lat.toFixed(5)}, ${locationData.lng.toFixed(5)} ±${locationData.acc}m` : 'GPS: N/A';
+  ctx.fillText(loc, 8, canvas.height - 12);
+
+  photoB64 = canvas.toDataURL('image/jpeg', 0.85);
+  canvas.style.display = 'block'; vid.style.display = 'none';
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  clearInterval(window._badgeInt);
+  document.getElementById('ts-badge').style.display = 'none';
+  document.getElementById('btn-retake').style.display = 'block';
+
+  if (mode === 'checkin') {
+    document.getElementById('btn-action').textContent = '🚀 Submit Check-In';
+    document.getElementById('btn-action').onclick = submitCheckin;
+    document.getElementById('btn-action').disabled = false;
+  } else {
+    document.getElementById('btn-action').textContent = '🔴 Submit Check-Out';
+    document.getElementById('btn-action').onclick = submitCheckout;
+    document.getElementById('btn-action').disabled = false;
+  }
+}
+
+function retake() {
+  photoB64 = null;
+  document.getElementById('canvas').style.display = 'none';
+  document.getElementById('btn-retake').style.display = 'none';
+  document.getElementById('btn-open-cam').style.display = 'block';
+  document.getElementById('cam-idle').style.display = 'flex';
+  document.getElementById('success-box').style.display = 'none';
+  if (mode === 'checkin') {
+    document.getElementById('btn-action').textContent = '✅ Selfie Lo & Check In';
+    document.getElementById('btn-action').onclick = snapAndPrepare;
+  } else {
+    document.getElementById('btn-action').textContent = '🔴 Selfie Lo & Check Out';
+    document.getElementById('btn-action').onclick = snapAndPrepare;
+  }
+  document.getElementById('btn-action').disabled = true;
+}
+
+async function submitCheckin() {
+  if (!photoB64 || !locationData) return;
+  const btn = document.getElementById('btn-action');
+  btn.disabled = true; btn.textContent = 'Submitting...';
+  try {
+    const res = await apiFetch('/api/attendance/checkin', {
+      method: 'POST',
+      body: JSON.stringify({
+        photo_base64: photoB64, latitude: locationData.lat,
+        longitude: locationData.lng, accuracy: locationData.acc,
+        schedule_id: selectedScheduleId, slot_label: selectedSlotLabel
+      })
+    });
+    showSuccess('✅ Check-In Ho Gaya!', `${selectedSlotLabel} — ${res.time}`);
+    await checkSession();
+    selectedScheduleId = null; selectedSlotLabel = 'Manual Check-in';
+    photoB64 = null;
+  } catch(e) {
+    alert('Error: ' + e.message);
+    btn.disabled = false; btn.textContent = '🚀 Submit Check-In';
+  }
+}
+
+async function submitCheckout() {
+  if (!photoB64 || !locationData) return;
+  const btn = document.getElementById('btn-action');
+  btn.disabled = true; btn.textContent = 'Submitting...';
+  try {
+    const res = await apiFetch('/api/attendance/checkout', {
+      method: 'POST',
+      body: JSON.stringify({
+        photo_base64: photoB64, latitude: locationData.lat,
+        longitude: locationData.lng, accuracy: locationData.acc,
+        slot_label: activeSession?.slot_label || 'Manual'
+      })
+    });
+    showSuccess('🔴 Check-Out Ho Gaya!', `Duration: ${res.duration_minutes} minutes`);
+    activeSession = null;
+    setCheckedOutUI();
+    retake();
+    loadHistory();
+  } catch(e) {
+    alert('Error: ' + e.message);
+    btn.disabled = false; btn.textContent = '🔴 Submit Check-Out';
+  }
+}
+
+function showSuccess(title, detail) {
+  const box = document.getElementById('success-box');
+  document.getElementById('success-title').textContent = title;
+  document.getElementById('success-detail').textContent = detail;
+  box.style.display = 'block';
+}
+
+// ── Schedules ──
+async function loadSchedules() {
+  try {
+    const data = await apiFetch('/api/trainer/schedules');
+    const el = document.getElementById('sched-list');
+    if (!data.length) { el.innerHTML = '<div class="empty">Aaj koi schedule nahi</div>'; return; }
+    el.innerHTML = data.map(s => `
+      <div class="sched-item ${s.status==='done'?'done':''}" onclick="${s.status!=='done'?`pickSched('${s._id}','${s.slot_label}','${s.slot_time}')`:''}" >
+        <div class="sched-time">${s.slot_time}</div>
+        <div><div style="font-weight:500;font-size:14px;">${s.slot_label}</div><div style="font-size:12px;color:#888;">${s.university||''}</div></div>
+        <div class="sched-badge ${s.status==='done'?'badge-done':'badge-pending'}">${s.status==='done'?'✅ Done':'⏳ Pending'}</div>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+function pickSched(id, label, time) {
+  selectedScheduleId = id;
+  selectedSlotLabel = `${label} (${time})`;
+  switchTab('checkin', document.querySelectorAll('.tab')[0]);
+  showSuccess('📅 Slot Select Hua', `"${label}" — Ab selfie lo`);
+}
+
+// ── History ──
+async function loadHistory() {
+  try {
+    const uid = localStorage.getItem('hbs_user_id');
+    const sessions = await apiFetch('/api/admin/sessions?trainer_id=' + uid);
+    const el = document.getElementById('hist-list');
+    if (!sessions.length) { el.innerHTML = '<div class="empty">Koi session nahi abhi tak</div>'; return; }
+    el.innerHTML = sessions.slice(0,20).map(s => `
+      <div style="display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #f5f5f5;">
+        <img src="/photos/${s.checkin_photo}" style="width:52px;height:52px;border-radius:8px;object-fit:cover;flex-shrink:0;" onerror="this.style.display='none'">
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:14px;font-weight:500;">${s.slot_label}</div>
+          <div style="font-size:12px;color:#888;">${s.date} | In: ${new Date(s.checkin_time).toLocaleTimeString('en-IN')} ${s.checkout_time?'→ Out: '+new Date(s.checkout_time).toLocaleTimeString('en-IN'):''}</div>
+          ${s.duration_minutes!=null?`<div style="font-size:12px;color:#1D9E75;font-weight:500;">${s.duration_minutes} mins</div>`:'<div style="font-size:11px;color:#e24b4a;">Still active</div>'}
+        </div>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+// ── Aadhaar ──
+function previewAadhaar(side, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const b64 = e.target.result;
+    const box = document.getElementById(side + '-box');
+    box.innerHTML = `<img src="${b64}" />`;
+    if (side === 'front') { aadhaarFrontB64 = b64; document.getElementById('btn-step2').disabled = false; }
+    else { aadhaarBackB64 = b64; }
+  };
+  reader.readAsDataURL(file);
+}
+
+function goStep2() {
+  document.getElementById('aa-step1').style.display = 'none';
+  document.getElementById('aa-step2').style.display = 'block';
+  document.getElementById('aa-progress').style.width = '85%';
+}
+
+function skipBack() {
+  aadhaarBackB64 = null;
+  submitAadhaar();
+}
+
+async function submitAadhaar() {
+  const btn = document.getElementById('btn-submit-aa');
+  btn.disabled = true; btn.textContent = 'Uploading...';
+  try {
+    await apiFetch('/api/trainer/aadhaar', {
+      method: 'POST',
+      body: JSON.stringify({ aadhaar_base64: aadhaarFrontB64, aadhaar_back_base64: aadhaarBackB64 })
+    });
+    document.getElementById('aa-step2').style.display = 'none';
+    document.getElementById('aa-step3').style.display = 'block';
+    document.getElementById('aa-progress').style.width = '100%';
+    localStorage.setItem('hbs_aadhaar', 'true');
+  } catch(e) {
+    btn.disabled = false; btn.textContent = 'Submit Aadhaar ✓';
+    alert('Upload failed: ' + e.message);
+  }
+}
+
+function closeAadhaar() {
+  document.getElementById('aadhaar-overlay').classList.remove('open');
+}
+
+// ── API helper ──
+async function apiFetch(path, opts = {}) {
+  const res = await fetch(API + path, {
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+    ...opts
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Error');
+  return data;
+}
+</script>
+</body>
+</html>

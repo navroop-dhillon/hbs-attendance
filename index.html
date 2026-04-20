@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HitBullseye Attendance</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f4f8; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+  .container { background: white; border-radius: 16px; padding: 2.5rem 2rem; width: 100%; max-width: 400px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  .logo { text-align: center; margin-bottom: 2rem; }
+  .logo-circle { width: 64px; height: 64px; background: #1D9E75; border-radius: 16px; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; }
+  .logo-circle span { color: white; font-weight: 700; font-size: 18px; }
+  h1 { font-size: 20px; font-weight: 600; color: #1a1a1a; text-align: center; }
+  p.sub { font-size: 13px; color: #888; text-align: center; margin-top: 4px; }
+  .form-group { margin-bottom: 1rem; }
+  label { display: block; font-size: 13px; font-weight: 500; color: #444; margin-bottom: 6px; }
+  input { width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; outline: none; transition: border 0.2s; }
+  input:focus { border-color: #1D9E75; }
+  .btn { width: 100%; padding: 12px; background: #1D9E75; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: 500; cursor: pointer; margin-top: 0.5rem; }
+  .btn:hover { background: #0F6E56; }
+  .error { color: #e24b4a; font-size: 13px; margin-top: 8px; text-align: center; display: none; }
+  .role-tabs { display: flex; gap: 8px; margin-bottom: 1.5rem; }
+  .role-tab { flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 8px; background: white; font-size: 13px; cursor: pointer; color: #666; text-align: center; }
+  .role-tab.active { background: #E1F5EE; border-color: #1D9E75; color: #0F6E56; font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="logo">
+    <div class="logo-circle"><span>HBS</span></div>
+    <h1>HitBullseye Attendance</h1>
+    <p class="sub">Trainer Selfie + Location System</p>
+  </div>
+  <div class="role-tabs">
+    <button class="role-tab active" onclick="setRole('trainer', this)">🎓 Trainer Login</button>
+    <button class="role-tab" onclick="setRole('admin', this)">⚙️ Admin Login</button>
+  </div>
+  <div class="form-group">
+    <label>Username</label>
+    <input type="text" id="username" placeholder="Enter username" />
+  </div>
+  <div class="form-group">
+    <label>Password</label>
+    <input type="password" id="password" placeholder="Enter password" onkeydown="if(event.key==='Enter')login()" />
+  </div>
+  <div class="error" id="error-msg">Invalid username or password</div>
+  <button class="btn" onclick="login()">Login →</button>
+</div>
+
+<script>
+  let selectedRole = 'trainer';
+  function setRole(role, el) {
+    selectedRole = role;
+    document.querySelectorAll('.role-tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  async function login() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    if (!username || !password) return;
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({username, password})
+      });
+      const data = await res.json();
+      if (!res.ok) { document.getElementById('error-msg').style.display='block'; return; }
+      localStorage.setItem('hbs_token', data.token);
+      localStorage.setItem('hbs_role', data.role);
+      localStorage.setItem('hbs_name', data.name);
+      localStorage.setItem('hbs_user_id', data.user_id);
+      if (data.role === 'admin') window.location.href = '/admin';
+      else window.location.href = '/trainer';
+    } catch(e) {
+      document.getElementById('error-msg').style.display='block';
+    }
+  }
+</script>
+</body>
+</html>

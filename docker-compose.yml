@@ -1,0 +1,30 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: hbs-mongodb
+    restart: always
+    volumes:
+      - mongo_data:/data/db
+    ports:
+      - "27017:27017"
+
+  backend:
+    build: ./backend
+    container_name: hbs-backend
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - MONGO_URL=mongodb://mongodb:27017
+      - SECRET_KEY=hitbullseye-change-this-in-production-2024
+    volumes:
+      - ./frontend:/app/frontend
+      - photo_data:/app/photos
+    depends_on:
+      - mongodb
+
+volumes:
+  mongo_data:
+  photo_data:
